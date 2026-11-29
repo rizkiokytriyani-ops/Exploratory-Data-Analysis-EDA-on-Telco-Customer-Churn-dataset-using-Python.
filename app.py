@@ -289,3 +289,80 @@ if not addon_df.empty:
 
     with st.expander("Lihat Tabel Angka Churn Rate per Add-on"):
         st.dataframe(addon_df, use_container_width=True)
+
+st.subheader("Churn Rate vs Jumlah Add-ons Aktif")
+
+addon_cols = [
+    "OnlineSecurity",
+    "OnlineBackup",
+    "DeviceProtection",
+    "TechSupport",
+    "StreamingTV",
+    "StreamingMovies",
+]
+
+available_addons = [c for c in addon_cols if c in view_df.columns]
+
+if available_addons:
+    addon_calc_df = view_df.copy()
+    addon_calc_df["Jumlah_Addons_Aktif"] = (
+        addon_calc_df[available_addons]
+        .apply(lambda s: (s == "Yes").astype(int))
+        .sum(axis=1)
+    )
+
+    trend_df = (
+        addon_calc_df.groupby("Jumlah_Addons_Aktif", observed=False)["Churn_flag"]
+        .agg(jumlah_pelanggan="count", churn_rate=lambda s: s.mean() * 100)
+        .reindex(range(0, len(available_addons) + 1))
+        .reset_index()
+    )
+    trend_df["churn_rate"] = trend_df["churn_rate"].fillna(0)
+
+    fig_trend, ax_trend = plt.subplots(figsize=(7.5, 4.8))
+    line_color = "#d95f02"
+    fill_color = "#f5d7be"
+
+    ax_trend.plot(
+        trend_df["Jumlah_Addons_Aktif"],
+        trend_df["churn_rate"],
+        marker="o",
+        markersize=7,
+        linewidth=2.5,
+        color=line_color
+    )
+    ax_trend.fill_between(
+        trend_df["Jumlah_Addons_Aktif"],
+        trend_df["churn_rate"],
+        color=fill_color,
+        alpha=0.55
+    )
+
+    for _, row in trend_df.iterrows():
+        x_val = row["Jumlah_Addons_Aktif"]
+        y_val = row["churn_rate"]
+        ax_trend.text(
+            x_val,
+            y_val + 1.8,
+            f"{y_val:.1f}%",
+            ha="center",
+            va="bottom",
+            fontsize=9,
+            fontweight="bold",
+            color="#222222"
+        )
+
+    max_y = max(trend_df["churn_rate"].max() * 1.18, 15)
+    ax_trend.set_ylim(0, max_y)
+    ax_trend.set_xticks(range(0, len(available_addons) + 1))
+    ax_trend.set_xlabel("Jumlah Add-ons (0–6)")
+    ax_trend.set_ylabel("Churn Rate (%)")
+    ax_trend.set_title("Churn Rate vs Jumlah Add-ons Aktif", fontweight="bold", pad=10)
+    st.pyplot(fig_trend)
+
+    st.markdown(
+        """<div class="note-box">
+        <b>Interpretasi Jumlah Add-ons Aktif:</b> Churn rate memuncak di <b>45,8%</b> pada pelanggan dengan <b>1 add-on aktif</b>, lalu menurun konsisten hingga <b>5,3%</b> saat jumlah add-on aktif mencapai <b>6</b>. Artinya, semakin banyak layanan tambahan yang digunakan pelanggan, semakin kuat keterikatan mereka sehingga risiko churn makin kecil (sedangkan level <b>0</b> berada di <b>21,4%</b> karena mencakup segmen tanpa layanan internet/add-on).
+        </div>""",
+        unsafe_allow_html=True
+    )
