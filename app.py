@@ -232,3 +232,60 @@ with tab3:
     )
 
     st.dataframe(view_df.head(20), use_container_width=True)
+
+st.subheader("Churn Rate Berdasarkan Add-ons Layanan")
+
+addon_cols = [
+    "OnlineSecurity",
+    "OnlineBackup",
+    "DeviceProtection",
+    "TechSupport",
+    "StreamingTV",
+    "StreamingMovies",
+]
+
+addon_records = []
+for col in addon_cols:
+    if col in view_df.columns:
+        grp = (
+            view_df.groupby(col, observed=False)["Churn_flag"]
+            .agg(total="count", churn_rate=lambda s: s.mean() * 100)
+            .reset_index()
+        )
+        for _, row in grp.iterrows():
+            addon_records.append({
+                "Add-on": col,
+                "Status": str(row[col]),
+                "Jumlah": int(row["total"]),
+                "Churn Rate (%)": round(float(row["churn_rate"]), 2),
+            })
+
+addon_df = pd.DataFrame(addon_records)
+
+if not addon_df.empty:
+    fig_addon, ax_addon = plt.subplots(figsize=(10, 4.5))
+    sns.barplot(
+        data=addon_df,
+        x="Add-on",
+        y="Churn Rate (%)",
+        hue="Status",
+        ax=ax_addon
+    )
+    for cont in ax_addon.containers:
+        ax_addon.bar_label(cont, fmt="%.1f%%", padding=2, fontsize=8)
+    ax_addon.set_ylim(0, max(addon_df["Churn Rate (%)"].max() * 1.18, 10))
+    ax_addon.set_xlabel("Jenis Add-on")
+    ax_addon.set_ylabel("Churn Rate (%)")
+    ax_addon.legend(title="Status Add-on", bbox_to_anchor=(1.02, 1), loc="upper left")
+    plt.xticks(rotation=15)
+    st.pyplot(fig_addon)
+
+    st.markdown(
+        """<div class="note-box">
+        <b>Interpretasi Add-ons:</b> Pelanggan yang memilih <b>No</b> (tidak mengaktifkan add-on proteksi/dukungan seperti <i>OnlineSecurity</i> dan <i>TechSupport</i>) cenderung memiliki tingkat churn lebih tinggi dibanding yang mengaktifkannya, sedangkan kategori <i>No internet service</i> umumnya mencatat churn paling rendah.
+        </div>""",
+        unsafe_allow_html=True
+    )
+
+    with st.expander("Lihat Tabel Angka Churn Rate per Add-on"):
+        st.dataframe(addon_df, use_container_width=True)
